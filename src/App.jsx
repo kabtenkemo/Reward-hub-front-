@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import AppLayout, { NAV_ITEMS } from './components/AppLayout'
-import LoginPage from './pages/LoginPage'
+import CasLoginRedirect from './pages/CasLoginRedirect'
 import DashboardPage from './pages/DashboardPage'
 import PointsPage from './pages/PointsPage'
 import LeaderboardPage from './pages/LeaderboardPage'
@@ -46,7 +46,7 @@ export default function App() {
   }, [page, role])
 
   if (booting) return <Splash />
-  if (!isAuthenticated) return <LoginPage />
+  if (!isAuthenticated) return <CasLoginRedirect />
 
   const Page = PAGES[page] || DashboardPage
 

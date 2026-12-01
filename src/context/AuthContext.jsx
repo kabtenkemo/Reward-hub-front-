@@ -1,9 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { authApi, tokenStorage } from '../lib/api'
+import {
+  BUSINESS_ENTITY_ID,
+  clearSsoCallbackUrl,
+  readSsoCallback,
+  redirectToCas,
+} from '../services/cas'
 
 const AuthContext = createContext(null)
-
-export const DEFAULT_BUSINESS_ENTITY_ID = Number(import.meta.env.VITE_BUSINESS_ENTITY_ID || 1)
 
 export function resolveRole(roles, roleName) {
   const candidates = [...(roles || []), roleName]
@@ -34,7 +38,7 @@ function normalizeUser(data) {
     fullNameEn: data.fullNameEn || data.FullNameEn || '',
     fullNameAr: data.fullNameAr || data.FullNameAr || '',
     role: data.role || data.Role || '',
-    businessEntityId: data.businessEntityId ?? data.BusinessEntityId ?? DEFAULT_BUSINESS_ENTITY_ID,
+    businessEntityId: data.businessEntityId ?? data.BusinessEntityId ?? BUSINESS_ENTITY_ID,
     businessEntityName: data.businessEntityName || data.BusinessEntityName || '',
   }
 }
@@ -42,8 +46,43 @@ function normalizeUser(data) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [booting, setBooting] = useState(true)
+  const handledSsoCallback = useRef(false)
 
   useEffect(() => {
+    // StrictMode remounts effects in development. The CAS token is one-time,
+    // so never consume or re-validate it a second time.
+    if (handledSsoCallback.current) {
+      setBooting(false)
+      return
+    }
+
+    // CAS sends the entity-scoped system JWT to /sso-callback as a one-time
+    // query parameter. Persist it before it is stripped from the URL.
+    const sso = readSsoCallback()
+    if (sso?.token) {
+      handledSsoCallback.current = true
+      tokenStorage.saveSession({
+        jwtToken: sso.token,
+        ...(sso.ssoToken ? { ssoToken: sso.ssoToken } : {}),
+        ...(sso.accountId ? { accountId: sso.accountId } : {}),
+        ...(sso.role ? { role: sso.role } : {}),
+        ...(sso.name ? { fullNameEn: sso.name } : {}),
+        ...(sso.email ? { email: sso.email } : {}),
+        businessEntityId: BUSINESS_ENTITY_ID,
+      })
+      clearSsoCallbackUrl()
+      setUser(normalizeUser(tokenStorage.getUser()))
+      setBooting(false)
+      return
+    }
+
+    if (sso) {
+      handledSsoCallback.current = true
+      clearSsoCallbackUrl()
+      setBooting(false)
+      return
+    }
+
     const jwt = tokenStorage.getJwtToken()
     const cached = tokenStorage.getUser()
     if (jwt && cached) {
@@ -56,19 +95,16 @@ export function AuthProvider({ children }) {
     setBooting(false)
   }, [])
 
-  const login = useCallback(async (email, password, businessEntityId) => {
-    const result = await authApi.login(email, password, businessEntityId)
-    const data = result?.data || result
-    const nextUser = normalizeUser(data)
-    setUser(nextUser)
-    return nextUser
-  }, [])
-
   const logout = useCallback(async () => {
     try {
       await authApi.logout()
+    } catch {
+      tokenStorage.clearSession()
     } finally {
       setUser(null)
+      // prompt=login makes CAS forget its SSO session so the user is not
+      // silently signed straight back in.
+      redirectToCas({ promptLogin: true })
     }
   }, [])
 
@@ -79,10 +115,9 @@ export function AuthProvider({ children }) {
       role,
       isAuthenticated: Boolean(user),
       booting,
-      login,
       logout,
     }
-  }, [user, booting, login, logout])
+  }, [user, booting, logout])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

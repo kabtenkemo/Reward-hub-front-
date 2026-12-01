@@ -1,4 +1,7 @@
 {
   "buildCommand": "npm install && vite build",
-  "framework": "vite"
+  "framework": "vite",
+  "rewrites": [
+    { "source": "/sso-callback", "destination": "/index.html" }
+  ]
 }

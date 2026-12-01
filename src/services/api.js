@@ -1,3 +1,5 @@
+import { redirectToCas } from './cas'
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 const TOKEN_KEYS = {
@@ -93,24 +95,27 @@ export const tokenStorage = {
 }
 
 async function request(endpoint, options = {}) {
+  const { skipCasRedirect = false, ...fetchOptions } = options
   const url = `${API_BASE_URL}${endpoint}`
   const headers = {
     'Content-Type': 'application/json',
-    ...(options.headers || {}),
+    ...(fetchOptions.headers || {}),
   }
 
-  const jwt = options.token || tokenStorage.getJwtToken() || tokenStorage.getSsoToken()
+  const jwt = fetchOptions.token || tokenStorage.getJwtToken() || tokenStorage.getSsoToken()
   if (jwt && !headers['Authorization']) {
     headers['Authorization'] = `Bearer ${jwt}`
   }
 
   const response = await fetch(url, {
-    ...options,
+    ...fetchOptions,
     headers,
   })
 
   if (response.status === 401) {
     tokenStorage.clearSession()
+    // Loop-safe: a rejected/expired CAS token goes back to CAS for a fresh one.
+    if (!skipCasRedirect) redirectToCas()
     const error = new Error('Session expired. Please sign in again.')
     error.status = 401
     throw error
@@ -144,42 +149,8 @@ function flattenValidationErrors(errors) {
 }
 
 export const authApi = {
-  login: async (email, password, businessEntityId) => {
-    if (!businessEntityId && businessEntityId !== 0) {
-      throw new Error('Business entity ID is required to sign in.')
-    }
-
-    const payload = { email, password }
-    const result = await request(`/Auth/login/${businessEntityId}`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    })
-
-    if (result?.data) {
-      tokenStorage.saveSession(result.data)
-    }
-
-    return result
-  },
-
-  exchangeToken: async (businessEntityId, explicitSsoToken = null) => {
-    const ssoToken = explicitSsoToken || tokenStorage.getSsoToken()
-    const result = await request('/Auth/switch', {
-      method: 'POST',
-      body: JSON.stringify({
-        businessEntityId,
-        ssoToken,
-        token: ssoToken,
-      }),
-      headers: ssoToken ? { Authorization: `Bearer ${ssoToken}` } : {},
-    })
-    const data = result?.data || result
-    if (data) {
-      tokenStorage.saveSession(data)
-    }
-    return result
-  },
-
+  // Local credential login is intentionally absent: Reward Hub authenticates
+  // exclusively through the CAS portal (see services/cas.js).
   validateToken: async () => {
     return await request('/Auth/validate', {
       method: 'POST',
@@ -192,6 +163,7 @@ export const authApi = {
       return await request('/Auth/logout', {
         method: 'POST',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
+        skipCasRedirect: true,
       })
     } finally {
       tokenStorage.clearSession()

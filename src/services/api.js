@@ -1,6 +1,49 @@
 import { redirectToCas } from './cas'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
+function normalizeBaseUrl(value) {
+  return String(value || '').trim().replace(/\/+$/, '')
+}
+
+// True for developer-machine / LAN addresses that must never be used by a
+// production bundle served from a public domain.
+function isLocalOrPrivateHost(value) {
+  try {
+    const hostname = new URL(value, window.location.origin).hostname.toLowerCase()
+    return (
+      hostname === 'localhost' ||
+      hostname === '0.0.0.0' ||
+      hostname === '::1' ||
+      hostname.endsWith('.localhost') ||
+      hostname.endsWith('.local') ||
+      /^127\./.test(hostname) ||
+      /^10\./.test(hostname) ||
+      /^192\.168\./.test(hostname) ||
+      /^169\.254\./.test(hostname) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
+    )
+  } catch {
+    return false
+  }
+}
+
+function resolveApiBaseUrl() {
+  const configured = normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL)
+  if (!configured) return '/api'
+
+  // A production build must call the public API. If a local/LAN URL leaked
+  // into the build (for example via .env.local), fall back to the API served
+  // from the same origin, e.g. https://rewards.sewedy.com.eg/api.
+  if (import.meta.env.PROD && isLocalOrPrivateHost(configured)) {
+    console.warn(
+      `[api] Ignoring local API base URL "${configured}" in a production build. Using same-origin /api instead.`,
+    )
+    return '/api'
+  }
+
+  return configured
+}
+
+const API_BASE_URL = resolveApiBaseUrl()
 
 const TOKEN_KEYS = {
   SSO: 'cas_sso_token',

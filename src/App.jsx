@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import AppLayout, { NAV_ITEMS } from './components/AppLayout'
 import CasLoginRedirect from './pages/CasLoginRedirect'
 import DashboardPage from './pages/DashboardPage'
+import StudentsPage from './pages/StudentsPage'
 import PointsPage from './pages/PointsPage'
 import LeaderboardPage from './pages/LeaderboardPage'
 import ReportsPage from './pages/ReportsPage'
@@ -10,6 +11,7 @@ import { useAuth } from './context/AuthContext'
 
 const PAGES = {
   dashboard: DashboardPage,
+  students: StudentsPage,
   points: PointsPage,
   leaderboard: LeaderboardPage,
   reports: ReportsPage,
@@ -52,7 +54,7 @@ export default function App() {
 
   return (
     <AppLayout active={page} onNavigate={setPage} user={user} role={role} onLogout={logout}>
-      <Page />
+      <Page onNavigate={setPage} />
     </AppLayout>
   )
 }

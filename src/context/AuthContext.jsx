@@ -14,6 +14,7 @@ export function resolveRole(roles, roleName) {
   for (const r of candidates) {
     const n = (r || '').toLowerCase()
     if (n.includes('student')) return 'Student'
+    if (n.includes('manager')) return 'Manager'
     if (n.includes('management') || n.includes('board')) return 'Management'
     if (
       n.includes('teacher') ||

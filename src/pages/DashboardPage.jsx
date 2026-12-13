@@ -1,109 +1,129 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Coins,
-  TrendingUp,
-  TrendingDown,
-  Users,
-  Gauge,
   Activity,
-  PieChart,
-  Trophy,
-  ListChecks,
+  AlertTriangle,
+  BriefcaseBusiness,
+  BookOpen,
+  Coins,
   RefreshCw,
+  TrendingDown,
+  TrendingUp,
+  Trophy,
+  Users,
 } from 'lucide-react'
-import { SectionCard, PageHeader, Button, Badge, LoadingState, EmptyState, Avatar } from '../components/ui'
-import ExportMenu from '../components/ExportMenu'
-import { HorizontalBars, Donut, Legend, AreaChart, Sparkline } from '../components/charts'
-import DraggableGrid from '../components/DraggableGrid'
+import {
+  Avatar,
+  Badge,
+  Button,
+  EmptyState,
+  LoadingState,
+  PageHeader,
+  SectionCard,
+} from '../components/ui'
+import StudentProfileModal from '../components/StudentProfileModal'
 import { adminApi, rewardsApi } from '../lib/api'
-import { exportFilename, exportReport } from '../lib/export'
-import { buildDailySeries, cn, formatDateTime, formatNumber, formatSigned, relativeTime } from '../lib/format'
+import { cn, formatDateTime, formatNumber, formatSigned, relativeTime } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
+import { AT_RISK_THRESHOLD } from '../lib/roles'
 
-const ACTIVITY_COLUMNS = [
-  { key: 'student', header: 'Student' },
-  { key: 'reason', header: 'Reason' },
-  { key: 'by', header: 'By' },
-  { key: 'date', header: 'Date' },
-  { key: 'points', header: 'Points' },
-]
-
-function MetricCard({ icon: Icon, label, value, hint, tone = 'brand', spark, sparkColor }) {
+function MetricCard({ icon: Icon, label, value, hint, tone = 'brand' }) {
   return (
-    <div className="card-surface rounded-2xl p-4">
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-2.5">
-          <span
-            className={cn(
-              'grid h-9 w-9 place-items-center rounded-xl',
-              tone === 'brand' && 'bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-400',
-              tone === 'success' && 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400',
-              tone === 'danger' && 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400',
-              tone === 'neutral' && 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
-            )}
-          >
-            <Icon size={18} />
-          </span>
-          <span className="text-xs font-bold uppercase tracking-wide text-zinc-400">{label}</span>
-        </div>
+    <div className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.06)] dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex items-center gap-2.5">
+        <span
+          className={cn(
+            'grid h-9 w-9 place-items-center rounded-xl',
+            tone === 'brand' && 'bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-400',
+            tone === 'success' && 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400',
+            tone === 'danger' && 'bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-400',
+            tone === 'neutral' && 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
+          )}
+        >
+          <Icon size={18} />
+        </span>
+        <span className="text-xs font-bold uppercase tracking-wide text-zinc-400">{label}</span>
       </div>
-      <p className="mt-3 text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">{value}</p>
-      <div className="mt-1 flex items-center justify-between gap-2">
-        <span className="text-xs text-zinc-400">{hint}</span>
-        {spark && <Sparkline data={spark} color={sparkColor} width={92} height={28} />}
-      </div>
+      <p
+        className={cn(
+          'mt-3 text-3xl font-extrabold tracking-tight',
+          tone === 'danger' ? 'text-brand-600 dark:text-brand-400' : 'text-zinc-900 dark:text-zinc-50',
+        )}
+      >
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-zinc-400">{hint}</p>
     </div>
   )
 }
 
-function reasonsFromLogs(logs, positive) {
-  const map = new Map()
-  for (const log of logs) {
-    const points = Number(log.points) || 0
-    if (positive ? points <= 0 : points >= 0) continue
-    const key = log.rewardTitle || 'Uncategorised'
-    map.set(key, (map.get(key) || 0) + Math.abs(points))
-  }
-  return [...map.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value)
+function reasonType(log) {
+  const title = (log.rewardTitle || '').trim()
+  if (title.toLowerCase().startsWith('status:')) return 'Status'
+  return log.reasonType === 'Practical' ? 'Practical' : 'Academic'
 }
 
-export default function DashboardPage() {
+function StudentRow({ student, onClick, showRisk }) {
+  const total = Number(student.totalPoints) || 0
+  const atRisk = showRisk && (student.isAtRisk ?? total < AT_RISK_THRESHOLD)
+  return (
+    <button
+      type="button"
+      onClick={() => onClick?.(student.id)}
+      className={cn(
+        'flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50',
+        atRisk && 'bg-brand-50/50 dark:bg-brand-950/20',
+      )}
+    >
+      <Avatar name={student.fullNameEn || student.assignedToName} size={34} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+          {student.fullNameEn || student.assignedToName || `#${student.id ?? student.assignedToAccId}`}
+        </p>
+        <p className="truncate text-xs text-zinc-400">
+          {student.className || student.gradeName || 'Student'}
+        </p>
+      </div>
+      <span
+        className={cn(
+          'text-sm font-extrabold',
+          atRisk ? 'text-brand-600 dark:text-brand-400' : 'text-zinc-700 dark:text-zinc-200',
+        )}
+      >
+        {formatNumber(total)}
+      </span>
+      {atRisk && (
+        <Badge tone="danger">
+          <AlertTriangle size={11} /> Risk
+        </Badge>
+      )}
+    </button>
+  )
+}
+
+export default function DashboardPage({ onNavigate }) {
   const { user, role } = useAuth()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [stats, setStats] = useState(null)
-  const [addition, setAddition] = useState([])
-  const [deduction, setDeduction] = useState([])
   const [logs, setLogs] = useState([])
+  const [selectedId, setSelectedId] = useState(null)
+
+  const isStudent = role === 'Student'
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      if (role === 'Student') {
+      if (isStudent) {
         const me = await rewardsApi.myPoints()
-        const myLogs = me?.logs || []
-        setStats({
-          totalPoints: me?.totalPoints ?? 0,
-          pointsAdded: me?.addedPoints ?? 0,
-          pointsDeducted: me?.deductedPoints ?? 0,
-          studentsCount: 0,
-          topStudents: [],
-          recentLogs: myLogs,
-        })
-        setLogs(myLogs)
-        setAddition(reasonsFromLogs(myLogs, true))
-        setDeduction(reasonsFromLogs(myLogs, false))
+        setStats(me || null)
+        setLogs(me?.logs || [])
       } else {
-        const [dash, add, ded, allLogs] = await Promise.all([
+        const [dash, allLogs] = await Promise.all([
           adminApi.dashboard(),
-          adminApi.additionReasons().catch(() => []),
-          adminApi.deductionReasons().catch(() => []),
           rewardsApi.logs().catch(() => []),
         ])
         setStats(dash)
-        setAddition(add || [])
-        setDeduction(ded || [])
         setLogs(allLogs || [])
       }
     } catch (err) {
@@ -111,75 +131,94 @@ export default function DashboardPage() {
     } finally {
       setLoading(false)
     }
-  }, [role])
+  }, [isStudent])
 
   useEffect(() => {
     load()
   }, [load])
 
-  const daily = useMemo(() => buildDailySeries(logs, 14), [logs])
-  const addedSeries = useMemo(() => daily.map((d) => d.added), [daily])
-  const deductedSeries = useMemo(() => daily.map((d) => d.deducted), [daily])
-  const netSeries = useMemo(() => daily.map((d) => d.net), [daily])
-
-  const total = stats?.totalPoints ?? 0
-  const added = stats?.pointsAdded ?? 0
-  const deducted = stats?.pointsDeducted ?? 0
-  const studentsCount = stats?.studentsCount ?? 0
-  const average = studentsCount ? Math.round(total / studentsCount) : 0
-
-  const additionBars = (addition.length ? addition : reasonsFromLogs(logs, true))
-    .slice(0, 6)
-    .map((r) => ({ label: r.reason || r.label, value: Math.abs(r.totalPoints ?? r.value ?? 0) }))
-  const deductionBars = (deduction.length ? deduction : reasonsFromLogs(logs, false))
-    .slice(0, 6)
-    .map((r) => ({ label: r.reason || r.label, value: Math.abs(r.totalPoints ?? r.value ?? 0) }))
-
-  const topStudents = (stats?.topStudents?.length
-    ? stats.topStudents
-    : [...logs]
-        .reduce((acc, log) => {
-          const id = log.assignedToAccId
-          if (!id) return acc
-          const found = acc.find((s) => s.id === id)
-          if (found) found.totalPoints += Number(log.points) || 0
-          else acc.push({ id, fullNameEn: log.assignedToName || `#${id}`, totalPoints: Number(log.points) || 0 })
-          return acc
-        }, [])
-        .sort((a, b) => b.totalPoints - a.totalPoints))
-    .slice(0, 7)
-    .map((s) => ({ label: s.fullNameEn, value: s.totalPoints }))
-
+  const atRiskStudents = stats?.atRiskStudents || []
+  const topStudents = stats?.topStudents || []
   const recent = (stats?.recentLogs?.length ? stats.recentLogs : logs).slice(0, 8)
 
-  const handleExport = (format) =>
-    exportReport(format, {
-      filename: exportFilename('rewards-report'),
-      title: 'Rewards report',
-      subtitle: `${logs.length} records`,
-      columns: ACTIVITY_COLUMNS,
-      rows: logs.map((log) => ({
-        student: log.assignedToName || `#${log.assignedToAccId}`,
-        reason: log.rewardTitle || log.notes || '',
-        by: log.assignedByName || '',
-        date: formatDateTime(log.logDate),
-        points: log.points ?? 0,
-      })),
-      summary: [
-        { label: 'Total', value: formatNumber(total) },
-        { label: 'Added', value: `+${formatNumber(added)}` },
-        { label: 'Deducted', value: `-${formatNumber(deducted)}` },
-        { label: 'Students', value: formatNumber(studentsCount) },
-        { label: 'Avg', value: formatNumber(average) },
-      ],
-    })
+  const academic = Number(stats?.academicPoints) || 0
+  const practical = Number(stats?.practicalPoints) || 0
+  const splitTotal = academic + practical
+  const academicPct = splitTotal ? Math.round((academic / splitTotal) * 100) : 50
+
+  const metrics = useMemo(() => {
+    if (isStudent) {
+      return [
+        {
+          icon: Coins,
+          label: 'My balance',
+          value: formatNumber(stats?.totalPoints),
+          hint: `Starts at ${formatNumber(stats?.startingPoints ?? 100)} · red flag below ${formatNumber(stats?.atRiskThreshold ?? AT_RISK_THRESHOLD)}`,
+          tone: stats?.isAtRisk ? 'danger' : 'brand',
+        },
+        {
+          icon: TrendingUp,
+          label: 'Earned',
+          value: `+${formatNumber(stats?.addedPoints)}`,
+          hint: 'All time',
+          tone: 'success',
+        },
+        {
+          icon: TrendingDown,
+          label: 'Lost',
+          value: `-${formatNumber(stats?.deductedPoints)}`,
+          hint: 'All time',
+          tone: 'danger',
+        },
+      ]
+    }
+    return [
+      {
+        icon: Users,
+        label: 'Students',
+        value: formatNumber(stats?.studentsCount),
+        hint: 'Registered in the school',
+        tone: 'neutral',
+      },
+      {
+        icon: Coins,
+        label: 'Total balance',
+        value: formatNumber(stats?.totalPoints),
+        hint: `Average ${formatNumber(
+          stats?.studentsCount ? Math.round((stats?.totalPoints || 0) / stats.studentsCount) : 0,
+        )} per student`,
+        tone: 'brand',
+      },
+      {
+        icon: AlertTriangle,
+        label: 'At risk',
+        value: formatNumber(stats?.atRiskStudentsCount),
+        hint: `Below ${formatNumber(stats?.atRiskThreshold ?? AT_RISK_THRESHOLD)} points`,
+        tone: 'danger',
+      },
+      {
+        icon: TrendingUp,
+        label: 'Points added',
+        value: `+${formatNumber(stats?.pointsAdded)}`,
+        hint: 'All time',
+        tone: 'success',
+      },
+      {
+        icon: TrendingDown,
+        label: 'Points deducted',
+        value: `-${formatNumber(stats?.pointsDeducted)}`,
+        hint: 'All time',
+        tone: 'danger',
+      },
+    ]
+  }, [isStudent, stats])
 
   if (loading) return <LoadingState label="Loading your dashboard…" />
 
   if (error) {
     return (
       <>
-        <PageHeader title="Dashboard" subtitle="Reward analytics and activity" />
+        <PageHeader title="Dashboard" subtitle="Reward activity at a glance" />
         <SectionCard>
           <EmptyState
             icon={Activity}
@@ -196,123 +235,204 @@ export default function DashboardPage() {
     )
   }
 
-  const widgets = [
-    {
-      id: 'metrics',
-      span: 'lg:col-span-12',
-      node: (
-        <div className="group relative grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          <MetricCard icon={Coins} label="Total Points" value={formatNumber(total)} hint="Current balance" tone="brand" spark={netSeries} sparkColor="#e11d2a" />
-          <MetricCard icon={TrendingUp} label="Points Added" value={`+${formatNumber(added)}`} hint="All time" tone="success" spark={addedSeries} sparkColor="#10b981" />
-          <MetricCard icon={TrendingDown} label="Points Deducted" value={`-${formatNumber(deducted)}`} hint="All time" tone="danger" spark={deductedSeries} sparkColor="#e11d2a" />
-          <MetricCard icon={Users} label="Students" value={formatNumber(studentsCount)} hint={role === 'Student' ? 'School wide' : 'Registered'} tone="neutral" />
-          <MetricCard icon={Gauge} label="Avg / Student" value={formatNumber(average)} hint="Mean points" tone="brand" />
-        </div>
-      ),
-    },
-    {
-      id: 'trend',
-      span: 'lg:col-span-8',
-      node: (
-        <SectionCard title="Points activity" subtitle="Added vs deducted over the last 14 days" icon={Activity} className="h-full">
-          <AreaChart
-            data={daily}
-            height={236}
-            series={[
-              { key: 'added', label: 'Added', color: '#10b981' },
-              { key: 'deducted', label: 'Deducted', color: '#e11d2a' },
-            ]}
-          />
-          <Legend className="mt-4" items={[{ label: 'Added', color: '#10b981' }, { label: 'Deducted', color: '#e11d2a' }]} />
-        </SectionCard>
-      ),
-    },
-    {
-      id: 'mix',
-      span: 'lg:col-span-4',
-      node: (
-        <SectionCard title="Point mix" subtitle="Distribution of points" icon={PieChart} className="h-full" bodyClassName="flex flex-col items-center justify-center gap-4">
-          <Donut
-            segments={[
-              { label: 'Added', value: added, color: '#10b981' },
-              { label: 'Deducted', value: deducted, color: '#e11d2a' },
-            ]}
-            centerValue={formatNumber(total)}
-            centerLabel="Net points"
-          />
-          <Legend items={[{ label: `Added · ${formatNumber(added)}`, color: '#10b981' }, { label: `Deducted · ${formatNumber(deducted)}`, color: '#e11d2a' }]} />
-        </SectionCard>
-      ),
-    },
-    {
-      id: 'addition-reasons',
-      span: 'lg:col-span-6',
-      node: (
-        <SectionCard title="Why points are added" subtitle="Top reasons for awarded points" icon={TrendingUp} className="h-full">
-          <HorizontalBars data={additionBars} emptyText="No awarded points yet" />
-        </SectionCard>
-      ),
-    },
-    {
-      id: 'deduction-reasons',
-      span: 'lg:col-span-6',
-      node: (
-        <SectionCard title="Why points are deducted" subtitle="Top reasons for deducted points" icon={TrendingDown} className="h-full">
-          <HorizontalBars data={deductionBars} emptyText="No deducted points yet" />
-        </SectionCard>
-      ),
-    },
-    {
-      id: 'top-students',
-      span: 'lg:col-span-6',
-      node: (
-        <SectionCard title="Top students" subtitle="Highest point earners" icon={Trophy} className="h-full">
-          <HorizontalBars data={topStudents} emptyText="No student data yet" />
-        </SectionCard>
-      ),
-    },
-    {
-      id: 'recent',
-      span: 'lg:col-span-6',
-      node: (
-        <SectionCard title="Recent activity" subtitle="Latest point movements" icon={ListChecks} className="h-full" bodyClassName="p-3">
-          <div className="flex flex-col divide-y divide-zinc-100 dark:divide-zinc-800">
-            {recent.map((log) => (
-              <div key={log.id} className="flex items-center gap-3 px-2 py-2.5">
-                <Avatar name={log.assignedToName || log.rewardTitle} size={34} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-zinc-800 dark:text-zinc-100">
-                    {log.assignedToName || `#${log.assignedToAccId}`}
-                  </p>
-                  <p className="truncate text-xs text-zinc-400">{log.rewardTitle || log.notes || 'Points'} · {relativeTime(log.logDate)}</p>
-                </div>
-                <Badge tone={(log.points ?? 0) >= 0 ? 'success' : 'danger'}>
-                  {formatSigned(log.points)}
-                </Badge>
-              </div>
-            ))}
-            {recent.length === 0 && <EmptyState icon={Activity} title="No activity yet" description="Point movements will appear here." />}
-          </div>
-        </SectionCard>
-      ),
-    },
-  ]
-
   return (
     <>
       <PageHeader
         title={`Hi, ${user?.fullNameEn?.split(' ')[0] || user?.email || 'there'}`}
-        subtitle="Everything happening with rewards, at a glance."
+        subtitle={
+          isStudent
+            ? 'Your points, balance and latest rewards.'
+            : 'A simple, school-wide view of points, at-risk students and recent activity.'
+        }
         action={
-          <div className="flex items-center gap-2">
-            <ExportMenu onExport={handleExport} disabled={logs.length === 0} />
-            <Button variant="outline" onClick={load}>
-              <RefreshCw size={15} /> Refresh
-            </Button>
-          </div>
+          <Button variant="outline" onClick={load}>
+            <RefreshCw size={15} /> Refresh
+          </Button>
         }
       />
-      <DraggableGrid items={widgets} storageKey={`rh-dash-${role}`} renderItem={(item) => item.node} />
+
+      <div
+        className={cn(
+          'mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2',
+          isStudent ? 'xl:grid-cols-3' : 'xl:grid-cols-5',
+        )}
+      >
+        {metrics.map((metric) => (
+          <MetricCard key={metric.label} {...metric} />
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <SectionCard
+          title="Academic vs practical"
+          subtitle="How the current balance is split"
+          icon={BookOpen}
+          className="lg:col-span-1"
+        >
+          <div className="space-y-4">
+            <div>
+              <div className="mb-1 flex items-center justify-between text-sm">
+                <span className="flex items-center gap-2 font-semibold text-zinc-600 dark:text-zinc-300">
+                  <BookOpen size={15} /> Academic
+                </span>
+                <span className="font-extrabold text-zinc-800 dark:text-zinc-100">{formatNumber(academic)}</span>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400"
+                  style={{ width: `${Math.max(2, academicPct)}%` }}
+                />
+              </div>
+            </div>
+            <div>
+              <div className="mb-1 flex items-center justify-between text-sm">
+                <span className="flex items-center gap-2 font-semibold text-zinc-600 dark:text-zinc-300">
+                  <BriefcaseBusiness size={15} /> Practical
+                </span>
+                <span className="font-extrabold text-zinc-800 dark:text-zinc-100">{formatNumber(practical)}</span>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400"
+                  style={{ width: `${Math.max(2, 100 - academicPct)}%` }}
+                />
+              </div>
+            </div>
+            <p className="rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-500 dark:bg-zinc-950/50 dark:text-zinc-400">
+              Every student starts with {formatNumber(stats?.startingPoints ?? 100)} points, split between the two
+              evaluation types. A balance below {formatNumber(stats?.atRiskThreshold ?? AT_RISK_THRESHOLD)} is flagged
+              in red.
+            </p>
+          </div>
+        </SectionCard>
+
+        {isStudent ? (
+          <SectionCard
+            title="My history"
+            subtitle="Latest rewards and deductions"
+            icon={Activity}
+            className="lg:col-span-2"
+            bodyClassName="p-3"
+          >
+            {recent.length === 0 ? (
+              <EmptyState icon={Activity} title="No activity yet" description="Your point history will appear here." />
+            ) : (
+              <div className="flex flex-col divide-y divide-zinc-100 dark:divide-zinc-800">
+                {recent.map((log) => (
+                  <div key={log.id} className="flex items-center gap-3 px-2 py-2.5">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-zinc-100 text-zinc-500 dark:bg-zinc-800">
+                      {(log.points ?? 0) >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+                        {log.rewardTitle || log.notes || 'Adjustment'}
+                      </p>
+                      <p className="truncate text-xs text-zinc-400">
+                        {reasonType(log)} · {relativeTime(log.logDate)}
+                      </p>
+                    </div>
+                    <Badge tone={(log.points ?? 0) >= 0 ? 'success' : 'danger'}>{formatSigned(log.points)}</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SectionCard>
+        ) : (
+          <SectionCard
+            title="At-risk students"
+            subtitle={`${formatNumber(atRiskStudents.length)} shown · below ${formatNumber(
+              stats?.atRiskThreshold ?? AT_RISK_THRESHOLD,
+            )} points`}
+            icon={AlertTriangle}
+            className="lg:col-span-2"
+            bodyClassName="p-3"
+          >
+            {atRiskStudents.length === 0 ? (
+              <EmptyState
+                icon={Trophy}
+                title="No at-risk students"
+                description="Everyone is currently above the red-flag threshold."
+              />
+            ) : (
+              <div className="flex flex-col gap-1">
+                {atRiskStudents.map((student) => (
+                  <StudentRow
+                    key={student.id}
+                    student={student}
+                    showRisk
+                    onClick={setSelectedId}
+                  />
+                ))}
+              </div>
+            )}
+          </SectionCard>
+        )}
+
+        {!isStudent && (
+          <>
+            <SectionCard
+              title="Top students"
+              subtitle="Highest current balances"
+              icon={Trophy}
+              className="lg:col-span-1"
+              bodyClassName="p-3"
+              action={
+                <Button variant="ghost" size="sm" onClick={() => onNavigate?.('students')}>
+                  View all
+                </Button>
+              }
+            >
+              {topStudents.length === 0 ? (
+                <EmptyState icon={Users} title="No students yet" />
+              ) : (
+                <div className="flex flex-col gap-1">
+                  {topStudents.slice(0, 8).map((student) => (
+                    <StudentRow key={student.id} student={student} onClick={setSelectedId} />
+                  ))}
+                </div>
+              )}
+            </SectionCard>
+
+            <SectionCard
+              title="Recent activity"
+              subtitle="Latest point movements"
+              icon={Activity}
+              className="lg:col-span-2"
+              bodyClassName="p-3"
+            >
+              {recent.length === 0 ? (
+                <EmptyState icon={Activity} title="No activity yet" description="Point movements will appear here." />
+              ) : (
+                <div className="flex flex-col divide-y divide-zinc-100 dark:divide-zinc-800">
+                  {recent.map((log) => (
+                    <button
+                      key={log.id}
+                      type="button"
+                      onClick={() => log.assignedToAccId && setSelectedId(log.assignedToAccId)}
+                      className="flex items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
+                    >
+                      <Avatar name={log.assignedToName || log.rewardTitle} size={34} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+                          {log.assignedToName || `#${log.assignedToAccId}`}
+                        </p>
+                        <p className="truncate text-xs text-zinc-400">
+                          {log.rewardTitle || log.notes || 'Points'} · {formatDateTime(log.logDate)}
+                        </p>
+                      </div>
+                      <Badge tone={(log.points ?? 0) >= 0 ? 'success' : 'danger'}>{formatSigned(log.points)}</Badge>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </SectionCard>
+          </>
+        )}
+      </div>
+
+      {selectedId && (
+        <StudentProfileModal studentId={selectedId} onClose={() => setSelectedId(null)} />
+      )}
     </>
   )
 }

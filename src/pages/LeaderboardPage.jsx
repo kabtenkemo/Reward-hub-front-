@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Trophy, Medal, TrendingUp } from 'lucide-react'
+import { AlertTriangle, Trophy, Medal, TrendingUp } from 'lucide-react'
 import { SectionCard, PageHeader, Avatar, Badge, EmptyState, LoadingState } from '../components/ui'
+import StudentProfileModal from '../components/StudentProfileModal'
 import ExportMenu from '../components/ExportMenu'
 import { Sparkline } from '../components/charts'
 import { studentsApi } from '../lib/api'
 import { exportFilename, exportReport } from '../lib/export'
 import { cn, formatNumber } from '../lib/format'
+import { AT_RISK_THRESHOLD } from '../lib/roles'
 
 const EXPORT_COLUMNS = [
   { key: 'rank', header: 'Rank' },
@@ -25,6 +27,7 @@ const PODIUM = [
 export default function LeaderboardPage() {
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
+  const [selectedId, setSelectedId] = useState(null)
 
   useEffect(() => {
     studentsApi
@@ -76,13 +79,17 @@ export default function LeaderboardPage() {
       <div className="mb-6 grid grid-cols-3 items-end gap-3 sm:gap-5">
         {top.map((student, i) => {
           const style = PODIUM[i]
+          const total = Number(student.totalPoints) || 0
+          const atRisk = student.isAtRisk ?? total < AT_RISK_THRESHOLD
           return (
-            <motion.div
+            <motion.button
               key={student.id}
+              type="button"
+              onClick={() => setSelectedId(student.id)}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.1 }}
-              className={cn('flex flex-col items-center', style.order)}
+              className={cn('flex flex-col items-center text-left', style.order)}
             >
               <Avatar name={student.fullNameEn} size={i === 0 ? 68 : 56} className={cn('ring-4', style.ring)} />
               <div className="mt-2 flex items-center gap-1 text-xs font-bold">
@@ -93,6 +100,11 @@ export default function LeaderboardPage() {
                 {student.fullNameEn}
               </p>
               <p className="text-xs text-zinc-400">{student.className || '—'}</p>
+              {atRisk && (
+                <Badge tone="danger" className="mt-1">
+                  <AlertTriangle size={11} /> Risk
+                </Badge>
+              )}
               <div
                 className={cn(
                   'mt-3 flex w-full flex-col items-center justify-center rounded-t-2xl bg-gradient-to-b text-white',
@@ -103,7 +115,7 @@ export default function LeaderboardPage() {
                 <span className="text-2xl font-extrabold">{formatNumber(student.totalPoints)}</span>
                 <span className="text-[11px] font-semibold uppercase tracking-wide opacity-80">points</span>
               </div>
-            </motion.div>
+            </motion.button>
           )
         })}
       </div>
@@ -121,36 +133,67 @@ export default function LeaderboardPage() {
               </tr>
             </thead>
             <tbody>
-              {ranked.map((student, i) => (
-                <tr key={student.id} className="border-b border-zinc-50 last:border-0 dark:border-zinc-800/60">
-                  <td className="px-5 py-3.5 font-bold text-zinc-400">{i + 1}</td>
-                  <td className="px-5 py-3.5">
-                    <div className="flex items-center gap-3">
-                      <Avatar name={student.fullNameEn} size={32} />
-                      <span className="font-semibold text-zinc-800 dark:text-zinc-100">{student.fullNameEn}</span>
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-zinc-500">{student.className || '—'}</td>
-                  <td className="w-56 px-5 py-3.5">
-                    <div className="flex items-center gap-3">
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-brand-500 to-rose-500"
-                          style={{ width: `${Math.max(2, ((student.totalPoints || 0) / max) * 100)}%` }}
-                        />
+              {ranked.map((student, i) => {
+                const total = Number(student.totalPoints) || 0
+                const atRisk = student.isAtRisk ?? total < AT_RISK_THRESHOLD
+                return (
+                  <tr
+                    key={student.id}
+                    tabIndex={0}
+                    role="button"
+                    onClick={() => setSelectedId(student.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        setSelectedId(student.id)
+                      }
+                    }}
+                    className={cn(
+                      'cursor-pointer border-b border-zinc-50 transition-colors last:border-0 hover:bg-zinc-50 dark:border-zinc-800/60 dark:hover:bg-zinc-800/40',
+                      atRisk && 'bg-brand-50/40 dark:bg-brand-950/20',
+                    )}
+                  >
+                    <td className="px-5 py-3.5 font-bold text-zinc-400">{i + 1}</td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={student.fullNameEn} size={32} />
+                        <span className="font-semibold text-zinc-800 dark:text-zinc-100">{student.fullNameEn}</span>
+                        {atRisk && (
+                          <Badge tone="danger">
+                            <AlertTriangle size={11} /> Risk
+                          </Badge>
+                        )}
                       </div>
-                      <Sparkline data={[0, student.totalPoints || 0]} width={40} height={20} color="#fb7185" />
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-right">
-                    <Badge tone="brand">{formatNumber(student.totalPoints)}</Badge>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="px-5 py-3.5 text-zinc-500">{student.className || '—'}</td>
+                    <td className="w-56 px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                          <div
+                            className={cn(
+                              'h-full rounded-full bg-gradient-to-r',
+                              atRisk ? 'from-brand-500 to-rose-500' : 'from-emerald-500 to-teal-400',
+                            )}
+                            style={{ width: `${Math.max(2, (total / max) * 100)}%` }}
+                          />
+                        </div>
+                        <Sparkline data={[0, total]} width={40} height={20} color={atRisk ? '#e11d2a' : '#10b981'} />
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <Badge tone={atRisk ? 'danger' : 'success'}>{formatNumber(total)}</Badge>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
       </SectionCard>
+
+      {selectedId && (
+        <StudentProfileModal studentId={selectedId} onClose={() => setSelectedId(null)} />
+      )}
     </>
   )
 }

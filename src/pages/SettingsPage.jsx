@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Award, Save, Tag, User, Palette, PlusCircle, Trash2 } from 'lucide-react'
-import { SectionCard, PageHeader, Button, Input, Badge, Toggle, Avatar, EmptyState, LoadingState } from '../components/ui'
+import { SectionCard, PageHeader, Button, Input, Select, Badge, Toggle, Avatar, EmptyState, LoadingState } from '../components/ui'
 import ExportMenu from '../components/ExportMenu'
 import { adminApi } from '../lib/api'
 import { exportFilename, exportReport } from '../lib/export'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { formatNumber } from '../lib/format'
+import { canAdminister } from '../lib/roles'
 
 const RULE_COLUMNS = [
+  { key: 'type', header: 'Type' },
   { key: 'reason', header: 'Reason' },
   { key: 'points', header: 'Points' },
   { key: 'entity', header: 'Business entity' },
+]
+
+const REASON_TYPES = [
+  { value: 'Academic', label: 'Academic (أكاديمي)' },
+  { value: 'Practical', label: 'Practical (عملي)' },
 ]
 
 const STATUS_RULE_PREFIX = 'Status:'
@@ -34,12 +41,13 @@ const statusRuleName = (rule) =>
 export default function SettingsPage() {
   const { user, role } = useAuth()
   const { isDark, toggleTheme } = useTheme()
+  const readOnly = !canAdminister(role)
   const [rules, setRules] = useState([])
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
   const [feedback, setFeedback] = useState('')
-  const [newReason, setNewReason] = useState({ rewardTitle: '', points: 5 })
+  const [newReason, setNewReason] = useState({ rewardTitle: '', points: 5, type: 'Academic' })
   const [adding, setAdding] = useState(false)
   const [statusDrafts, setStatusDrafts] = useState({})
   const [statusSaving, setStatusSaving] = useState(null)
@@ -80,6 +88,7 @@ export default function SettingsPage() {
       const updated = await adminApi.updateRule(rule.id, {
         id: rule.id,
         rewardTitle: rule.rewardTitle,
+        type: rule.type || 'Academic',
         bussinessEntityId: rule.bussinessEntityId,
         points: Number(rule.points) || 0,
       })
@@ -118,11 +127,12 @@ export default function SettingsPage() {
     try {
       const created = await adminApi.createRule({
         rewardTitle: newReason.rewardTitle.trim(),
+        type: newReason.type,
         points: Number(newReason.points) || 0,
         bussinessEntityId: user?.businessEntityId ?? null,
       })
       if (created) setRules((prev) => [...prev, created])
-      setNewReason({ rewardTitle: '', points: 5 })
+      setNewReason({ rewardTitle: '', points: 5, type: 'Academic' })
       setFeedback('Reason added successfully.')
     } catch (err) {
       setFeedback(err?.message || 'Failed to add the reason.')
@@ -180,6 +190,7 @@ export default function SettingsPage() {
                 subtitle: `${reasonRules.length} rules`,
                 columns: RULE_COLUMNS,
                 rows: reasonRules.map((rule) => ({
+                  type: rule.type || 'Academic',
                   reason: rule.rewardTitle || 'Untitled reason',
                   points: rule.points ?? 0,
                   entity: rule.bussinessEntityId ?? '',
@@ -192,13 +203,21 @@ export default function SettingsPage() {
         }
       />
 
+      {readOnly && (
+        <p className="mb-5 rounded-xl bg-zinc-100 px-4 py-3 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300">
+          You have read-only access. Reason rules and status points can only be changed by administrators.
+        </p>
+      )}
+
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <SectionCard title="Reason rules" subtitle="Reasons staff pick when adding or deducting points" icon={Tag} className="lg:col-span-2">
+        <SectionCard title="Reason rules" subtitle="Every reason belongs to one of two evaluation types: academic or practical." icon={Tag} className="lg:col-span-2">
           <p className="mb-4 rounded-xl bg-zinc-50 px-4 py-3 text-xs text-zinc-500 dark:bg-zinc-950/50 dark:text-zinc-400">
-            Automatic deductions use the rule titled <span className="font-semibold">Absence</span> for absences and the
-            rule titled <span className="font-semibold">Late</span> for late task submissions. Set their points to the
-            amount that should be deducted — they are applied automatically in the background.
+            Reasons are grouped as <span className="font-semibold">Academic (أكاديمي)</span> or{' '}
+            <span className="font-semibold">Practical (عملي)</span> so points can be evaluated on both dimensions.
+            Automatic deductions also use the rule titled <span className="font-semibold">Absence</span> for absences
+            and the rule titled <span className="font-semibold">Late</span> for late task submissions.
           </p>
+          {!readOnly && (
           <form onSubmit={addReason} className="mb-4 flex flex-wrap items-end gap-3 rounded-2xl border border-dashed border-zinc-200 p-4 dark:border-zinc-700">
             <div className="min-w-[200px] flex-1">
               <span className="mb-1.5 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">New reason</span>
@@ -208,6 +227,17 @@ export default function SettingsPage() {
                 placeholder="e.g. Excellent participation"
                 maxLength={255}
               />
+            </div>
+            <div className="w-40">
+              <span className="mb-1.5 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">Type</span>
+              <Select
+                value={newReason.type}
+                onChange={(e) => setNewReason({ ...newReason, type: e.target.value })}
+              >
+                {REASON_TYPES.map((type) => (
+                  <option key={type.value} value={type.value}>{type.label}</option>
+                ))}
+              </Select>
             </div>
             <div className="w-24">
               <span className="mb-1.5 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">Points</span>
@@ -221,41 +251,65 @@ export default function SettingsPage() {
               <PlusCircle size={16} /> Add reason
             </Button>
           </form>
+          )}
 
           {loading ? (
             <LoadingState />
           ) : reasonRules.length === 0 ? (
-            <EmptyState icon={PlusCircle} title="No reasons yet" description="Add your first reason using the form above." />
+            <EmptyState icon={PlusCircle} title="No reasons yet" description={readOnly ? 'No reasons have been configured yet.' : 'Add your first reason using the form above.'} />
           ) : (
             <div className="flex flex-col divide-y divide-zinc-100 dark:divide-zinc-800">
               {reasonRules.map((rule) => (
                 <div key={rule.id} className="flex flex-wrap items-center gap-3 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-zinc-800 dark:text-zinc-100">{rule.rewardTitle || 'Untitled reason'}</p>
-                    <p className="text-xs text-zinc-400">Business entity #{rule.bussinessEntityId ?? '—'}</p>
+                    <div className="mt-1 flex items-center gap-2">
+                      <Badge tone={rule.type === 'Practical' ? 'warning' : 'success'}>
+                        {rule.type === 'Practical' ? 'Practical' : 'Academic'}
+                      </Badge>
+                      <span className="text-xs text-zinc-400">Business entity #{rule.bussinessEntityId ?? '—'}</span>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-zinc-400">points</span>
-                    <Input
-                      type="number"
-                      value={rule.points ?? 0}
-                      onChange={(e) =>
-                        setRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, points: Number(e.target.value) } : r)))
-                      }
-                      className="h-9 w-24"
-                    />
-                    <Button size="sm" loading={savingId === rule.id} onClick={() => save(rule)}>
-                      <Save size={14} /> Save
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      loading={deletingId === rule.id}
-                      onClick={() => remove(rule)}
-                      aria-label="Delete reason"
-                    >
-                      <Trash2 size={14} />
-                    </Button>
+                    {readOnly ? (
+                      <span className="text-sm font-extrabold text-zinc-800 dark:text-zinc-100">
+                        {formatNumber(rule.points)} pts
+                      </span>
+                    ) : (
+                      <>
+                        <Select
+                          value={rule.type || 'Academic'}
+                          onChange={(e) =>
+                            setRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, type: e.target.value } : r)))
+                          }
+                          className="h-9 w-32 text-xs"
+                        >
+                          {REASON_TYPES.map((type) => (
+                            <option key={type.value} value={type.value}>{type.value}</option>
+                          ))}
+                        </Select>
+                        <Input
+                          type="number"
+                          value={rule.points ?? 0}
+                          onChange={(e) =>
+                            setRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, points: Number(e.target.value) } : r)))
+                          }
+                          className="h-9 w-24"
+                        />
+                        <Button size="sm" loading={savingId === rule.id} onClick={() => save(rule)}>
+                          <Save size={14} /> Save
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          loading={deletingId === rule.id}
+                          onClick={() => remove(rule)}
+                          aria-label="Delete reason"
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               ))}
@@ -343,14 +397,17 @@ export default function SettingsPage() {
                         setStatusDrafts((prev) => ({ ...prev, [name]: e.target.value }))
                       }
                       className="h-9 w-24"
+                      disabled={readOnly}
                     />
-                    <Button
-                      size="sm"
-                      loading={statusSaving === name}
-                      onClick={() => saveStatusRule(name)}
-                    >
-                      <Save size={14} /> Save
-                    </Button>
+                    {!readOnly && (
+                      <Button
+                        size="sm"
+                        loading={statusSaving === name}
+                        onClick={() => saveStatusRule(name)}
+                      >
+                        <Save size={14} /> Save
+                      </Button>
+                    )}
                   </div>
                 </div>
               )

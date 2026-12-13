@@ -6,8 +6,7 @@ import { appealsApi } from '../lib/api'
 import { exportFilename, exportReport } from '../lib/export'
 import { formatDateTime, relativeTime } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
-
-const STAFF_ROLES = ['Teacher', 'Admin', 'Management']
+import { VIEWER_ROLES } from '../lib/roles'
 
 const APPEAL_TYPES = [
   'Points deduction',
@@ -194,6 +193,8 @@ function StudentAppeals() {
 }
 
 function StaffAppeals() {
+  const { role } = useAuth()
+  const readOnly = role === 'Manager'
   const [appeals, setAppeals] = useState([])
   const [loading, setLoading] = useState(true)
   const [resolutions, setResolutions] = useState({})
@@ -280,26 +281,28 @@ function StaffAppeals() {
                   onChange={(e) => setResolutions((prev) => ({ ...prev, [a.id]: e.target.value }))}
                   placeholder="Resolution note"
                   className="lg:w-64"
-                  disabled={a.status !== 'Pending'}
+                  disabled={readOnly || a.status !== 'Pending'}
                 />
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="success"
-                    disabled={busyId === a.id || a.status !== 'Pending'}
-                    onClick={() => resolve(a, 'Approved')}
-                  >
-                    <CheckCircle2 size={15} /> Approve
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={busyId === a.id || a.status !== 'Pending'}
-                    onClick={() => resolve(a, 'Rejected')}
-                  >
-                    <XCircle size={15} /> Reject
-                  </Button>
-                </div>
+                {!readOnly && (
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="success"
+                      disabled={busyId === a.id || a.status !== 'Pending'}
+                      onClick={() => resolve(a, 'Approved')}
+                    >
+                      <CheckCircle2 size={15} /> Approve
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={busyId === a.id || a.status !== 'Pending'}
+                      onClick={() => resolve(a, 'Rejected')}
+                    >
+                      <XCircle size={15} /> Reject
+                    </Button>
+                  </div>
+                )}
               </li>
             ))}
         </ul>
@@ -310,7 +313,7 @@ function StaffAppeals() {
 
 export default function ReportsPage() {
   const { role } = useAuth()
-  if (!STAFF_ROLES.includes(role)) {
+  if (!VIEWER_ROLES.includes(role)) {
     return (
       <>
         <PageHeader title="Appeals & Complaints" subtitle="Submit an appeal against a point deduction or anything related to points or a teacher, and track its status." />
@@ -320,7 +323,14 @@ export default function ReportsPage() {
   }
   return (
     <>
-      <PageHeader title="Appeals" subtitle="Review and resolve appeals filed by students." />
+      <PageHeader
+        title="Appeals"
+        subtitle={
+          role === 'Manager'
+            ? 'Read-only view of appeals filed by students.'
+            : 'Review and resolve appeals filed by students.'
+        }
+      />
       <StaffAppeals />
     </>
   )

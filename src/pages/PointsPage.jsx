@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Award, Send, ListFilter, History, TrendingUp, TrendingDown, Coins } from 'lucide-react'
 import { SectionCard, PageHeader, Button, Input, Select, Field, Badge, Avatar, EmptyState, LoadingState, StatTile } from '../components/ui'
+import StudentProfileModal from '../components/StudentProfileModal'
 import ExportMenu from '../components/ExportMenu'
 import { rewardsApi, studentsApi, referenceApi } from '../lib/api'
 import { exportFilename, exportReport } from '../lib/export'
 import { cn, formatNumber, formatSigned, formatDateTime } from '../lib/format'
+import { useAuth } from '../context/AuthContext'
+import { canManagePoints } from '../lib/roles'
 
 const EXPORT_COLUMNS = [
   { key: 'student', header: 'Student' },
@@ -18,6 +21,8 @@ const isStatusRule = (rule) =>
   (rule?.rewardTitle || '').trim().toLowerCase().startsWith('status:')
 
 export default function PointsPage() {
+  const { role } = useAuth()
+  const readOnly = !canManagePoints(role)
   const [grades, setGrades] = useState([])
   const [classes, setClasses] = useState([])
   const [students, setStudents] = useState([])
@@ -36,6 +41,7 @@ export default function PointsPage() {
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState(null)
   const [filter, setFilter] = useState('all')
+  const [selectedId, setSelectedId] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -178,8 +184,12 @@ export default function PointsPage() {
   return (
     <>
       <PageHeader
-        title="Assign Points"
-        subtitle="Reward or deduct points and review the transaction ledger."
+        title={readOnly ? 'Point history' : 'Assign Points'}
+        subtitle={
+          readOnly
+            ? 'Read-only view of every point movement across the school.'
+            : 'Reward or deduct points and review the transaction ledger.'
+        }
         action={<ExportMenu onExport={handleExport} disabled={filtered.length === 0} />}
       />
 
@@ -189,8 +199,16 @@ export default function PointsPage() {
         <StatTile label="Net" value={formatSigned(added - deducted)} tone="brand" />
       </div>
 
+      {readOnly && (
+        <p className="mb-5 rounded-xl bg-zinc-100 px-4 py-3 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300">
+          You have read-only access. Point adjustments are made by teachers and administrators, but you can review
+          every student and every transaction.
+        </p>
+      )}
+
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <SectionCard title="New adjustment" icon={Award} className="lg:col-span-1">
+        {!readOnly && (
+          <SectionCard title="New adjustment" icon={Award} className="lg:col-span-1">
           <form onSubmit={submit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4">
               <Field label="Grade">
@@ -265,7 +283,8 @@ export default function PointsPage() {
                 </option>
                 {reasonOptions.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.rewardTitle}{s.points != null ? ` · ${Math.abs(s.points)} pts` : ''}
+                    {s.type === 'Practical' ? 'Practical' : 'Academic'} · {s.rewardTitle}
+                    {s.points != null ? ` · ${Math.abs(s.points)} pts` : ''}
                   </option>
                 ))}
               </Select>
@@ -296,13 +315,14 @@ export default function PointsPage() {
               <Send size={15} /> {saving ? 'Saving…' : 'Save adjustment'}
             </Button>
           </form>
-        </SectionCard>
+          </SectionCard>
+        )}
 
         <SectionCard
           title="Transactions"
           subtitle={`${formatNumber(filtered.length)} records`}
           icon={History}
-          className="lg:col-span-2"
+          className={readOnly ? 'lg:col-span-3' : 'lg:col-span-2'}
           bodyClassName="p-0"
           action={
             <div className="flex items-center gap-2">
@@ -332,28 +352,50 @@ export default function PointsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((log) => (
-                    <tr key={log.id} className="border-b border-zinc-50 last:border-0 dark:border-zinc-800/60">
+                  {filtered.map((log) => {
+                    const type = (log.rewardTitle || '').trim().toLowerCase().startsWith('status:')
+                      ? 'Status'
+                      : log.reasonType === 'Practical'
+                        ? 'Practical'
+                        : 'Academic'
+                    return (
+                    <tr
+                      key={log.id}
+                      onClick={() => log.assignedToAccId && setSelectedId(log.assignedToAccId)}
+                      className="cursor-pointer border-b border-zinc-50 transition-colors last:border-0 hover:bg-zinc-50 dark:border-zinc-800/60 dark:hover:bg-zinc-800/40"
+                    >
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-2.5">
                           <Avatar name={log.assignedToName} size={30} />
                           <span className="font-semibold text-zinc-700 dark:text-zinc-200">{log.assignedToName || `#${log.assignedToAccId}`}</span>
                         </div>
                       </td>
-                      <td className="px-5 py-3 text-zinc-500">{log.rewardTitle || log.notes || '—'}</td>
+                      <td className="px-5 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-zinc-500">{log.rewardTitle || log.notes || '—'}</span>
+                          <Badge tone={type === 'Practical' ? 'warning' : type === 'Status' ? 'neutral' : 'success'}>
+                            {type}
+                          </Badge>
+                        </div>
+                      </td>
                       <td className="px-5 py-3 text-zinc-500">{log.assignedByName || '—'}</td>
                       <td className="px-5 py-3 text-zinc-400">{formatDateTime(log.logDate)}</td>
                       <td className="px-5 py-3 text-right">
                         <Badge tone={(log.points ?? 0) >= 0 ? 'success' : 'danger'}>{formatSigned(log.points)}</Badge>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </SectionCard>
       </div>
+
+      {selectedId && (
+        <StudentProfileModal studentId={selectedId} onClose={() => setSelectedId(null)} />
+      )}
     </>
   )
 }

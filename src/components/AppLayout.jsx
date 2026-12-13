@@ -11,18 +11,18 @@ import {
   X,
   Moon,
   Sun,
+  Users,
 } from 'lucide-react'
 import Logo from './Logo'
 import { Avatar } from './ui'
 import { cn } from '../lib/format'
 import { useTheme } from '../context/ThemeContext'
-
-const STAFF_ROLES = ['Teacher', 'Admin', 'Management']
-const ADMIN_ROLES = ['Admin', 'Management']
+import { ADMIN_ROLES, STAFF_ROLES, VIEWER_ROLES } from '../lib/roles'
 
 export const NAV_ITEMS = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { key: 'points', label: 'Assign Points', icon: Award, roles: STAFF_ROLES },
+  { key: 'students', label: 'Students', icon: Users, roles: VIEWER_ROLES },
+  { key: 'points', label: 'Assign Points', readOnlyLabel: 'Point history', icon: Award, roles: STAFF_ROLES },
   { key: 'leaderboard', label: 'Leaderboard', icon: Trophy },
   { key: 'reports', label: 'Reports', icon: FileText },
   { key: 'settings', label: 'Settings', icon: SettingsIcon, roles: ADMIN_ROLES },

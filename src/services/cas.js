@@ -13,6 +13,9 @@ const defaultCasUrl = 'https://centerlizedlogin.sewedy.com.eg'
 const CAS_URL = (import.meta.env.VITE_CAS_LOGIN_URL || defaultCasUrl).replace(/\/+$/, '')
 export const SSO_CALLBACK_PATH = '/sso-callback'
 
+// Development bypass: when VITE_BYPASS_CAS=true, use mock authentication
+const BYPASS_CAS = import.meta.env.VITE_BYPASS_CAS === 'true'
+
 let isRedirectingToCas = false
 
 export function getSsoCallbackUrl() {
@@ -32,7 +35,20 @@ export function buildCasLoginUrl({ promptLogin = false } = {}) {
 export function redirectToCas(options = {}) {
   if (isRedirectingToCas || typeof window === 'undefined') return
   isRedirectingToCas = true
-  window.location.assign(buildCasLoginUrl(options))
+  
+  if (BYPASS_CAS) {
+    // Development mock: redirect to local callback with mock token
+    const mockUrl = new URL(getSsoCallbackUrl())
+    mockUrl.searchParams.set('token', 'mock-dev-token')
+    mockUrl.searchParams.set('userId', '510')
+    mockUrl.searchParams.set('accountId', '510')
+    mockUrl.searchParams.set('role', 'Admin')
+    mockUrl.searchParams.set('name', 'Dev User')
+    mockUrl.searchParams.set('email', 'dev@example.com')
+    window.location.assign(mockUrl.toString())
+  } else {
+    window.location.assign(buildCasLoginUrl(options))
+  }
 }
 
 export function isSsoCallbackRoute() {

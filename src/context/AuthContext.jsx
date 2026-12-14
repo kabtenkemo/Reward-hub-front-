@@ -7,6 +7,8 @@ import {
   redirectToCas,
 } from '../services/cas'
 
+const BYPASS_CAS = import.meta.env.VITE_BYPASS_CAS === 'true'
+
 const AuthContext = createContext(null)
 
 export function resolveRole(roles, roleName) {
@@ -88,10 +90,13 @@ export function AuthProvider({ children }) {
     const cached = tokenStorage.getUser()
     if (jwt && cached) {
       setUser(normalizeUser(cached))
-      authApi.validateToken().catch(() => {
-        tokenStorage.clearSession()
-        setUser(null)
-      })
+      // Skip token validation in CAS bypass mode (mock token won't pass real API validation)
+      if (!BYPASS_CAS) {
+        authApi.validateToken().catch(() => {
+          tokenStorage.clearSession()
+          setUser(null)
+        })
+      }
     }
     setBooting(false)
   }, [])

@@ -18,6 +18,38 @@ const BYPASS_CAS = import.meta.env.VITE_BYPASS_CAS === 'true'
 
 let isRedirectingToCas = false
 
+// JWT secret matching the backend (from appsettings.json JWT:Key)
+const JWT_SECRET = 'tbV/kbyLRqqoDCKJVwksaKqE07GNPkOcFTX7LN96nkY='
+
+// Create a proper JWT for mock authentication using Web Crypto API
+async function createMockJwt(payload) {
+  const encoder = new TextEncoder()
+  const secretKey = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(JWT_SECRET),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify']
+  )
+
+  const header = { alg: 'HS256', typ: 'JWT' }
+  const now = Math.floor(Date.now() / 1000)
+  const claims = {
+    ...payload,
+    iat: now,
+    exp: now + 3600, // 1 hour
+    iss: 'CAS.Api',
+    aud: 'CAS.Clients',
+  }
+
+  const encodedHeader = btoa(JSON.stringify(header)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
+  const encodedPayload = btoa(JSON.stringify(claims)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
+  const signature = await crypto.subtle.sign('HMAC', secretKey, encoder.encode(`${encodedHeader}.${encodedPayload}`))
+  const encodedSignature = btoa(String.fromCharCode(...new Uint8Array(signature))).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
+
+  return `${encodedHeader}.${encodedPayload}.${encodedSignature}`
+}
+
 export function getSsoCallbackUrl() {
   return `${window.location.origin}${SSO_CALLBACK_PATH}`
 }
@@ -32,19 +64,41 @@ export function buildCasLoginUrl({ promptLogin = false } = {}) {
 
 // Guard against redirect loops when an expired/rejected token triggers several
 // 401 responses in the same page lifecycle.
-export function redirectToCas(options = {}) {
+export async function redirectToCas(options = {}) {
   if (isRedirectingToCas || typeof window === 'undefined') return
   isRedirectingToCas = true
   
   if (BYPASS_CAS) {
-    // Development mock: redirect to local callback with mock token
+    // Development mock: redirect to local callback with a proper JWT
+    const userId = options.userId || '1003'
+    const role = options.role || 'Student'
+    const name = options.name || 'Student User'
+    const email = options.email || 'student@test.com'
+    const accountId = options.accountId || userId
+
+    const payload = {
+      AccountId: userId,
+      'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier': userId,
+      sub: userId,
+      Email: email,
+      'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress': email,
+      Name: name,
+      'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name': name,
+      Role: role,
+      'http://schemas.microsoft.com/ws/2008/06/identity/claims/role': role,
+      BusinessEntityId: BUSINESS_ENTITY_ID.toString(),
+    }
+
+    // Generate a valid JWT for the mock user
+    const token = await createMockJwt(payload)
+
     const mockUrl = new URL(getSsoCallbackUrl())
-    mockUrl.searchParams.set('token', 'mock-dev-token')
-    mockUrl.searchParams.set('userId', '510')
-    mockUrl.searchParams.set('accountId', '510')
-    mockUrl.searchParams.set('role', 'Admin')
-    mockUrl.searchParams.set('name', 'Dev User')
-    mockUrl.searchParams.set('email', 'dev@example.com')
+    mockUrl.searchParams.set('token', token)
+    mockUrl.searchParams.set('userId', userId)
+    mockUrl.searchParams.set('accountId', accountId)
+    mockUrl.searchParams.set('role', role)
+    mockUrl.searchParams.set('name', name)
+    mockUrl.searchParams.set('email', email)
     window.location.assign(mockUrl.toString())
   } else {
     window.location.assign(buildCasLoginUrl(options))

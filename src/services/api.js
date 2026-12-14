@@ -146,7 +146,12 @@ async function request(endpoint, options = {}) {
   }
 
   const jwt = fetchOptions.token || tokenStorage.getJwtToken() || tokenStorage.getSsoToken()
-  if (jwt && !headers['Authorization']) {
+  const isMockToken = jwt === 'mock-dev-token'
+  const isBypassMode = import.meta.env.VITE_BYPASS_CAS === 'true'
+  
+  // In CAS bypass mode with mock token, don't send Authorization header
+  // as the mock token is not a valid JWT and will be rejected by the backend
+  if (jwt && !headers['Authorization'] && !(isBypassMode && isMockToken)) {
     headers['Authorization'] = `Bearer ${jwt}`
   }
 

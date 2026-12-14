@@ -20,7 +20,7 @@ export const BADGES = [
     icon: 'Award',
     category: BADGE_CATEGORIES.ACADEMIC,
     color: 'emerald',
-    criteria: (student) => student.academicPoints >= 50,
+    criteria: (student) => (student?.academicPoints ?? 0) >= 50,
     pointsReward: 10,
     tier: 'bronze',
   },
@@ -31,7 +31,7 @@ export const BADGES = [
     icon: 'GraduationCap',
     category: BADGE_CATEGORIES.ACADEMIC,
     color: 'emerald',
-    criteria: (student) => student.academicPoints >= 100,
+    criteria: (student) => (student?.academicPoints ?? 0) >= 100,
     pointsReward: 25,
     tier: 'silver',
   },
@@ -42,7 +42,7 @@ export const BADGES = [
     icon: 'BookOpen',
     category: BADGE_CATEGORIES.ACADEMIC,
     color: 'emerald',
-    criteria: (student) => student.academicPoints >= 250,
+    criteria: (student) => (student?.academicPoints ?? 0) >= 250,
     pointsReward: 50,
     tier: 'gold',
   },
@@ -53,7 +53,7 @@ export const BADGES = [
     icon: 'Crown',
     category: BADGE_CATEGORIES.ACADEMIC,
     color: 'emerald',
-    criteria: (student) => student.academicPoints >= 500,
+    criteria: (student) => (student?.academicPoints ?? 0) >= 500,
     pointsReward: 100,
     tier: 'platinum',
   },
@@ -66,7 +66,7 @@ export const BADGES = [
     icon: 'Wrench',
     category: BADGE_CATEGORIES.PRACTICAL,
     color: 'amber',
-    criteria: (student) => student.practicalPoints >= 50,
+    criteria: (student) => (student?.practicalPoints ?? 0) >= 50,
     pointsReward: 10,
     tier: 'bronze',
   },
@@ -77,7 +77,7 @@ export const BADGES = [
     icon: 'Tool',
     category: BADGE_CATEGORIES.PRACTICAL,
     color: 'amber',
-    criteria: (student) => student.practicalPoints >= 100,
+    criteria: (student) => (student?.practicalPoints ?? 0) >= 100,
     pointsReward: 25,
     tier: 'silver',
   },
@@ -88,7 +88,7 @@ export const BADGES = [
     icon: 'Hammer',
     category: BADGE_CATEGORIES.PRACTICAL,
     color: 'amber',
-    criteria: (student) => student.practicalPoints >= 250,
+    criteria: (student) => (student?.practicalPoints ?? 0) >= 250,
     pointsReward: 50,
     tier: 'gold',
   },
@@ -101,7 +101,7 @@ export const BADGES = [
     icon: 'Users',
     category: BADGE_CATEGORIES.ADMINISTRATIVE,
     color: 'blue',
-    criteria: (student) => student.administrativePoints >= 50,
+    criteria: (student) => (student?.administrativePoints ?? 0) >= 50,
     pointsReward: 10,
     tier: 'bronze',
   },
@@ -112,7 +112,7 @@ export const BADGES = [
     icon: 'UserCheck',
     category: BADGE_CATEGORIES.ADMINISTRATIVE,
     color: 'blue',
-    criteria: (student) => student.administrativePoints >= 100,
+    criteria: (student) => (student?.administrativePoints ?? 0) >= 100,
     pointsReward: 25,
     tier: 'silver',
   },
@@ -123,7 +123,7 @@ export const BADGES = [
     icon: 'Award',
     category: BADGE_CATEGORIES.ADMINISTRATIVE,
     color: 'blue',
-    criteria: (student) => student.administrativePoints >= 250,
+    criteria: (student) => (student?.administrativePoints ?? 0) >= 250,
     pointsReward: 50,
     tier: 'gold',
   },
@@ -136,7 +136,7 @@ export const BADGES = [
     icon: 'Coins',
     category: BADGE_CATEGORIES.MILESTONE,
     color: 'brand',
-    criteria: (student) => student.totalPoints >= 200,
+    criteria: (student) => (student?.totalPoints ?? 0) >= 200,
     pointsReward: 20,
     tier: 'bronze',
   },
@@ -147,7 +147,7 @@ export const BADGES = [
     icon: 'Star',
     category: BADGE_CATEGORIES.MILESTONE,
     color: 'brand',
-    criteria: (student) => student.totalPoints >= 500,
+    criteria: (student) => (student?.totalPoints ?? 0) >= 500,
     pointsReward: 50,
     tier: 'silver',
   },
@@ -158,7 +158,7 @@ export const BADGES = [
     icon: 'Gem',
     category: BADGE_CATEGORIES.MILESTONE,
     color: 'brand',
-    criteria: (student) => student.totalPoints >= 1000,
+    criteria: (student) => (student?.totalPoints ?? 0) >= 1000,
     pointsReward: 100,
     tier: 'gold',
   },
@@ -228,7 +228,7 @@ export const BADGES = [
     icon: 'Trophy',
     category: BADGE_CATEGORIES.SPECIAL,
     color: 'amber',
-    criteria: (student) => student.rank && student.rank <= 10,
+    criteria: (student) => (student?.rank ?? 0) > 0 && (student?.rank ?? 0) <= 10,
     pointsReward: 50,
     tier: 'gold',
   },
@@ -239,7 +239,7 @@ export const BADGES = [
     icon: 'Medal',
     category: BADGE_CATEGORIES.SPECIAL,
     color: 'amber',
-    criteria: (student) => student.rank && student.rank <= 3,
+    criteria: (student) => (student?.rank ?? 0) > 0 && (student?.rank ?? 0) <= 3,
     pointsReward: 100,
     tier: 'platinum',
   },
@@ -250,7 +250,7 @@ export const BADGES = [
     icon: 'Scale',
     category: BADGE_CATEGORIES.SPECIAL,
     color: 'purple',
-    criteria: (student) => student.academicPoints >= 100 && student.practicalPoints >= 100 && student.administrativePoints >= 100,
+    criteria: (student) => (student?.academicPoints ?? 0) >= 100 && (student?.practicalPoints ?? 0) >= 100 && (student?.administrativePoints ?? 0) >= 100,
     pointsReward: 75,
     tier: 'gold',
   },
@@ -397,19 +397,19 @@ function calculateProgress(student, logs, badge) {
   // Simplified progress calculation based on badge type
   if (badge.id.startsWith('academic_')) {
     const target = parseInt(badge.id.split('_')[1])
-    return Math.min(100, (student.academicPoints / target) * 100)
+    return Math.min(100, ((student?.academicPoints ?? 0) / target) * 100)
   }
   if (badge.id.startsWith('practical_')) {
     const target = parseInt(badge.id.split('_')[1])
-    return Math.min(100, (student.practicalPoints / target) * 100)
+    return Math.min(100, ((student?.practicalPoints ?? 0) / target) * 100)
   }
   if (badge.id.startsWith('admin_')) {
     const target = parseInt(badge.id.split('_')[1])
-    return Math.min(100, (student.administrativePoints / target) * 100)
+    return Math.min(100, ((student?.administrativePoints ?? 0) / target) * 100)
   }
   if (badge.id.startsWith('total_')) {
     const target = parseInt(badge.id.split('_')[1])
-    return Math.min(100, (student.totalPoints / target) * 100)
+    return Math.min(100, ((student?.totalPoints ?? 0) / target) * 100)
   }
   return 0
 }

@@ -14,6 +14,21 @@ export const ADMIN_ROLES = ['Admin', 'Management']
 
 export const AT_RISK_THRESHOLD = 70
 
+// Reason types for reward settings
+export const REASON_TYPES = [
+  { value: 'Academic', label: 'Academic' },
+  { value: 'Practical', label: 'Practical' },
+  { value: 'Administrative', label: 'Administrative' }
+]
+
+// Tone mapping for badges
+export const TYPE_TONE = {
+  Academic: 'success',
+  Practical: 'warning',
+  Administrative: 'info',
+  Status: 'neutral'
+}
+
 export function isManager(role) {
   return role === 'Manager'
 }

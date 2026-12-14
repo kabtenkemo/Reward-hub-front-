@@ -17,8 +17,9 @@ const RULE_COLUMNS = [
 ]
 
 const REASON_TYPES = [
-  { value: 'Academic', label: 'Academic (أكاديمي)' },
-  { value: 'Practical', label: 'Practical (عملي)' },
+  { value: 'Academic', label: 'Academic' },
+  { value: 'Practical', label: 'Practical' },
+  { value: 'Administrative', label: 'Administrative' },
 ]
 
 const STATUS_RULE_PREFIX = 'Status:'
@@ -212,8 +213,8 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <SectionCard title="Reason rules" subtitle="Every reason belongs to one of two evaluation types: academic or practical." icon={Tag} className="lg:col-span-2">
           <p className="mb-4 rounded-xl bg-zinc-50 px-4 py-3 text-xs text-zinc-500 dark:bg-zinc-950/50 dark:text-zinc-400">
-            Reasons are grouped as <span className="font-semibold">Academic (أكاديمي)</span> or{' '}
-            <span className="font-semibold">Practical (عملي)</span> so points can be evaluated on both dimensions.
+            Reasons are grouped as <span className="font-semibold">Academic</span>, <span className="font-semibold">Practical</span>, or
+            <span className="font-semibold">Administrative</span> so points can be evaluated on all three dimensions.
             Automatic deductions also use the rule titled <span className="font-semibold">Absence</span> for absences
             and the rule titled <span className="font-semibold">Late</span> for late task submissions.
           </p>
@@ -264,8 +265,8 @@ export default function SettingsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-zinc-800 dark:text-zinc-100">{rule.rewardTitle || 'Untitled reason'}</p>
                     <div className="mt-1 flex items-center gap-2">
-                      <Badge tone={rule.type === 'Practical' ? 'warning' : 'success'}>
-                        {rule.type === 'Practical' ? 'Practical' : 'Academic'}
+                      <Badge tone={rule.type === 'Practical' ? 'warning' : rule.type === 'Administrative' ? 'info' : 'success'}>
+                        {rule.type === 'Practical' ? 'Practical' : rule.type === 'Administrative' ? 'Administrative' : 'Academic'}
                       </Badge>
                       <span className="text-xs text-zinc-400">Business entity #{rule.bussinessEntityId ?? '—'}</span>
                     </div>
@@ -282,10 +283,10 @@ export default function SettingsPage() {
                           onChange={(e) =>
                             setRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, type: e.target.value } : r)))
                           }
-                          className="h-9 w-32 text-xs"
+                          className="h-9 w-36 text-xs"
                         >
                           {REASON_TYPES.map((type) => (
-                            <option key={type.value} value={type.value}>{type.value}</option>
+                            <option key={type.value} value={type.value}>{type.label}</option>
                           ))}
                         </Select>
                         <Input

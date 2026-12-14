@@ -172,6 +172,7 @@ export default function StudentsPage() {
                   <th className="px-5 py-3">Class</th>
                   <th className="px-5 py-3">Academic</th>
                   <th className="px-5 py-3">Practical</th>
+                  <th className="px-5 py-3">Administrative</th>
                   <th className="px-5 py-3 text-right">Balance</th>
                   <th className="px-5 py-3" />
                 </tr>
@@ -218,6 +219,7 @@ export default function StudentsPage() {
                       <td className="px-5 py-3 text-zinc-500">{student.className || '—'}</td>
                       <td className="px-5 py-3 text-zinc-500">{formatNumber(student.academicPoints)}</td>
                       <td className="px-5 py-3 text-zinc-500">{formatNumber(student.practicalPoints)}</td>
+                      <td className="px-5 py-3 text-zinc-500">{formatNumber(student.administrativePoints ?? 0)}</td>
                       <td className="px-5 py-3 text-right">
                         <span
                           className={cn(

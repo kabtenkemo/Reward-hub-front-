@@ -7,22 +7,20 @@ import {
   Loader2,
   Trophy,
   X,
+  Shield,
 } from 'lucide-react'
 import { Avatar, Badge, EmptyState } from './ui'
 import { studentsApi } from '../lib/api'
 import { cn, formatDateTime, formatNumber, formatSigned } from '../lib/format'
-import { AT_RISK_THRESHOLD } from '../lib/roles'
+import { AT_RISK_THRESHOLD, TYPE_TONE } from '../lib/roles'
 
 function reasonType(log) {
   const title = (log.rewardTitle || '').trim()
   if (title.toLowerCase().startsWith('status:')) return 'Status'
-  return log.reasonType === 'Practical' ? 'Practical' : 'Academic'
-}
-
-const TYPE_TONE = {
-  Academic: 'success',
-  Practical: 'warning',
-  Status: 'neutral',
+  const rt = log.reasonType
+  if (rt === 'Practical') return 'Practical'
+  if (rt === 'Administrative') return 'Administrative'
+  return 'Academic'
 }
 
 function TypeBadge({ type }) {
@@ -150,7 +148,7 @@ export default function StudentProfileModal({ studentId, onClose }) {
                 </div>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-3">
+              <div className="mt-3 grid grid-cols-3 gap-3">
                 <div className="rounded-xl bg-zinc-50 px-4 py-3 dark:bg-zinc-950/50">
                   <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-400">
                     <BookOpen size={14} /> Academic
@@ -165,6 +163,14 @@ export default function StudentProfileModal({ studentId, onClose }) {
                   </p>
                   <p className="mt-1 text-xl font-extrabold text-zinc-800 dark:text-zinc-100">
                     {formatNumber(data?.practicalPoints)}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-zinc-50 px-4 py-3 dark:bg-zinc-950/50">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-400">
+                    <Shield size={14} /> Administrative
+                  </p>
+                  <p className="mt-1 text-xl font-extrabold text-zinc-800 dark:text-zinc-100">
+                    {formatNumber(data?.administrativePoints ?? 0)}
                   </p>
                 </div>
               </div>

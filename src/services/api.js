@@ -281,6 +281,17 @@ export const studentsApi = {
     return result?.data || { items: [], totalCount: 0, page: 1, pageSize, totalPages: 0 }
   },
 
+  leaderboard: async ({ gradeId, classId, page = 1, pageSize = 25 } = {}) => {
+    const params = new URLSearchParams()
+    if (gradeId) params.set('gradeId', gradeId)
+    if (classId) params.set('classId', classId)
+    params.set('page', page)
+    params.set('pageSize', pageSize)
+
+    const result = await request(`/Students/leaderboard?${params.toString()}`, { method: 'GET' })
+    return result?.data || { items: [], totalCount: 0, page: 1, pageSize, totalPages: 0 }
+  },
+
   byId: async (id) => {
     const result = await request(`/Students/${id}`, { method: 'GET' })
     return result?.data || null

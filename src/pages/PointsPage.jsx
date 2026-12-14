@@ -283,7 +283,7 @@ export default function PointsPage() {
                 </option>
                 {reasonOptions.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.type === 'Practical' ? 'Practical' : 'Academic'} · {s.rewardTitle}
+                    {s.type === 'Practical' ? 'Practical' : s.type === 'Administrative' ? 'Administrative' : 'Academic'} · {s.rewardTitle}
                     {s.points != null ? ` · ${Math.abs(s.points)} pts` : ''}
                   </option>
                 ))}
@@ -357,7 +357,9 @@ export default function PointsPage() {
                       ? 'Status'
                       : log.reasonType === 'Practical'
                         ? 'Practical'
-                        : 'Academic'
+                        : log.reasonType === 'Administrative'
+                          ? 'Administrative'
+                          : 'Academic'
                     return (
                     <tr
                       key={log.id}

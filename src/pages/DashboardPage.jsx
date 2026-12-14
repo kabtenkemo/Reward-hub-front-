@@ -6,6 +6,7 @@ import {
   BookOpen,
   Coins,
   RefreshCw,
+  Shield,
   TrendingDown,
   TrendingUp,
   Trophy,
@@ -143,8 +144,10 @@ export default function DashboardPage({ onNavigate }) {
 
   const academic = Number(stats?.academicPoints) || 0
   const practical = Number(stats?.practicalPoints) || 0
-  const splitTotal = academic + practical
-  const academicPct = splitTotal ? Math.round((academic / splitTotal) * 100) : 50
+  const administrative = Number(stats?.administrativePoints) || 0
+  const splitTotal = academic + practical + administrative
+  const academicPct = splitTotal ? Math.round((academic / splitTotal) * 100) : 34
+  const practicalPct = splitTotal ? Math.round((practical / splitTotal) * 100) : 33
 
   const metrics = useMemo(() => {
     if (isStudent) {
@@ -264,8 +267,8 @@ export default function DashboardPage({ onNavigate }) {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <SectionCard
-          title="Academic vs practical"
-          subtitle="How the current balance is split"
+          title="Points breakdown"
+          subtitle="How the current balance is split across evaluation types"
           icon={BookOpen}
           className="lg:col-span-1"
         >
@@ -294,12 +297,26 @@ export default function DashboardPage({ onNavigate }) {
               <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400"
-                  style={{ width: `${Math.max(2, 100 - academicPct)}%` }}
+                  style={{ width: `${Math.max(2, practicalPct)}%` }}
+                />
+              </div>
+            </div>
+            <div>
+              <div className="mb-1 flex items-center justify-between text-sm">
+                <span className="flex items-center gap-2 font-semibold text-zinc-600 dark:text-zinc-300">
+                  <Shield size={15} /> Administrative
+                </span>
+                <span className="font-extrabold text-zinc-800 dark:text-zinc-100">{formatNumber(administrative)}</span>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-400"
+                  style={{ width: `${Math.max(2, 100 - academicPct - practicalPct)}%` }}
                 />
               </div>
             </div>
             <p className="rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-500 dark:bg-zinc-950/50 dark:text-zinc-400">
-              Every student starts with {formatNumber(stats?.startingPoints ?? 100)} points, split between the two
+              Every student starts with {formatNumber(stats?.startingPoints ?? 100)} points, split among three
               evaluation types. A balance below {formatNumber(stats?.atRiskThreshold ?? AT_RISK_THRESHOLD)} is flagged
               in red.
             </p>

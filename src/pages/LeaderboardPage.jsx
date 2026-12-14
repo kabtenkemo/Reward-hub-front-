@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { AlertTriangle, Trophy, Medal, TrendingUp } from 'lucide-react'
-import { SectionCard, PageHeader, Avatar, Badge, EmptyState, LoadingState } from '../components/ui'
+import { AlertTriangle, Trophy, Medal, TrendingUp, Users, ChevronDown } from 'lucide-react'
+import { SectionCard, PageHeader, Avatar, Badge, EmptyState, LoadingState, Pagination, Select } from '../components/ui'
 import StudentProfileModal from '../components/StudentProfileModal'
 import ExportMenu from '../components/ExportMenu'
 import { Sparkline } from '../components/charts'
-import { studentsApi } from '../lib/api'
+import { studentsApi, referenceApi } from '../lib/api'
 import { exportFilename, exportReport } from '../lib/export'
 import { cn, formatNumber } from '../lib/format'
-import { AT_RISK_THRESHOLD } from '../lib/roles'
+import { AT_RISK_THRESHOLD, VIEWER_ROLES } from '../lib/roles'
+import { useAuth } from '../context/AuthContext'
 
 const EXPORT_COLUMNS = [
   { key: 'rank', header: 'Rank' },
@@ -24,18 +25,71 @@ const PODIUM = [
   { ring: 'ring-orange-400', bg: 'from-orange-400 to-orange-600', order: 'order-3 sm:translate-y-6', h: 'h-24' },
 ]
 
+const PAGE_SIZE = 25
+
 export default function LeaderboardPage() {
+  const { role } = useAuth()
+  const isStudent = role === 'Student'
+  const isStaff = VIEWER_ROLES.includes(role)
+
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState(null)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalCount, setTotalCount] = useState(0)
+  const [grades, setGrades] = useState([])
+  const [classes, setClasses] = useState([])
+  const [gradeId, setGradeId] = useState('')
+  const [classId, setClassId] = useState('')
+
+  const load = useCallback(async (pageNum = 1) => {
+    setLoading(true)
+    try {
+      const data = await studentsApi.leaderboard({ 
+        gradeId: gradeId || undefined, 
+        classId: classId || undefined, 
+        page: pageNum, 
+        pageSize: PAGE_SIZE 
+      })
+      setStudents(data?.items || [])
+      setTotalPages(data?.totalPages || 1)
+      setTotalCount(data?.totalCount || 0)
+      setPage(pageNum)
+    } catch {
+      setStudents([])
+      setTotalPages(1)
+      setTotalCount(0)
+    } finally {
+      setLoading(false)
+    }
+  }, [gradeId, classId])
 
   useEffect(() => {
-    studentsApi
-      .list({ pageSize: 200 })
-      .then((data) => setStudents(data?.items || []))
-      .catch(() => setStudents([]))
-      .finally(() => setLoading(false))
-  }, [])
+    load(1)
+  }, [load])
+
+  // Load grades and classes for staff filter
+  useEffect(() => {
+    if (!isStaff) return
+    Promise.all([
+      referenceApi.grades().catch(() => []),
+      referenceApi.classes().catch(() => []),
+    ]).then(([gradeList, classList]) => {
+      setGrades(gradeList || [])
+      setClasses(classList || [])
+    })
+  }, [isStaff])
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    if (page !== 1) setPage(1)
+    else load(1)
+  }, [gradeId, classId, load, page])
+
+  const classOptions = gradeId
+    ? classes.filter((c) => String(c.gradeId) === String(gradeId))
+    : classes
 
   const ranked = useMemo(
     () => [...students].sort((a, b) => (b.totalPoints || 0) - (a.totalPoints || 0)),
@@ -44,15 +98,15 @@ export default function LeaderboardPage() {
   const top = ranked.slice(0, 3)
   const max = ranked[0]?.totalPoints || 1
 
-  const exportRows = ranked.map((student, index) => ({ ...student, rank: index + 1 }))
+  const exportRows = ranked.map((student, index) => ({ ...student, rank: index + 1 + (page - 1) * PAGE_SIZE }))
   const handleExport = (format) =>
     exportReport(format, {
       filename: exportFilename('leaderboard'),
       title: 'Leaderboard',
-      subtitle: `${ranked.length} students`,
+      subtitle: `${totalCount} students`,
       columns: EXPORT_COLUMNS,
       rows: exportRows,
-      summary: [{ label: 'Students', value: ranked.length }],
+      summary: [{ label: 'Students', value: totalCount }],
     })
 
   if (loading) return <LoadingState label="Building the leaderboard…" />
@@ -60,27 +114,80 @@ export default function LeaderboardPage() {
   if (!ranked.length) {
     return (
       <>
-        <PageHeader title="Leaderboard" subtitle="Top point earners across the school." />
+        <PageHeader 
+          title="Leaderboard" 
+          subtitle={isStudent 
+            ? "Your class ranking." 
+            : "Select a class to view the leaderboard."} 
+        />
         <SectionCard>
-          <EmptyState icon={Trophy} title="No students yet" description="Once students earn points they will rank here." />
+          <EmptyState icon={Trophy} title="No students yet" description={isStudent ? "No students in your class have points yet." : "Select a class and grade to view the leaderboard."} />
         </SectionCard>
       </>
     )
   }
 
+  const subtitle = isStudent
+    ? `Your class ranking — ${formatNumber(totalCount)} students`
+    : `${formatNumber(totalCount)} students${gradeId ? ` in ${grades.find(g => g.id === Number(gradeId))?.name || 'selected grade'}` : ''}${classId ? ` / ${classOptions.find(c => c.id === Number(classId))?.name || 'selected class'}` : ''}`
+
   return (
     <>
       <PageHeader
         title="Leaderboard"
-        subtitle="Top point earners across the school."
-        action={<ExportMenu onExport={handleExport} disabled={!ranked.length} />}
+        subtitle={subtitle}
+        action={
+          <>
+            {!isStaff && <span className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+              <Users size={14} /> Your class
+            </span>}
+            <ExportMenu onExport={handleExport} disabled={!ranked.length} />
+          </>
+        }
       />
+
+      {isStaff && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-zinc-50 px-4 py-3 dark:bg-zinc-900/50">
+          <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Filter by:</span>
+          <div className="relative">
+            <ChevronDown size={14} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
+            <Select
+              value={gradeId}
+              onChange={(e) => {
+                setGradeId(e.target.value)
+                setClassId('')
+              }}
+              className="h-9 w-48 pl-3 pr-8 text-xs appearance-none"
+            >
+              <option value="">All grades</option>
+              {grades.map((grade) => (
+                <option key={grade.id} value={grade.id}>{grade.name}</option>
+              ))}
+            </Select>
+          </div>
+          <div className="relative">
+            <ChevronDown size={14} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
+            <Select
+              value={classId}
+              onChange={(e) => setClassId(e.target.value)}
+              className="h-9 w-48 pl-3 pr-8 text-xs appearance-none"
+              disabled={!gradeId}
+            >
+              <option value="">All classes</option>
+              {classOptions.map((cls) => (
+                <option key={cls.id} value={cls.id}>{cls.name}</option>
+              ))}
+            </Select>
+          </div>
+        </div>
+      )}
 
       <div className="mb-6 grid grid-cols-3 items-end gap-3 sm:gap-5">
         {top.map((student, i) => {
           const style = PODIUM[i]
           const total = Number(student.totalPoints) || 0
           const atRisk = student.isAtRisk ?? total < AT_RISK_THRESHOLD
+          const globalRank = i + 1 + (page - 1) * PAGE_SIZE
           return (
             <motion.button
               key={student.id}
@@ -94,7 +201,7 @@ export default function LeaderboardPage() {
               <Avatar name={student.fullNameEn} size={i === 0 ? 68 : 56} className={cn('ring-4', style.ring)} />
               <div className="mt-2 flex items-center gap-1 text-xs font-bold">
                 {i === 0 ? <Trophy size={14} className="text-amber-500" /> : <Medal size={14} className="text-zinc-400" />}
-                <span className="text-zinc-500">#{i + 1}</span>
+                <span className="text-zinc-500">#{globalRank}</span>
               </div>
               <p className="mt-0.5 max-w-full truncate text-center text-sm font-bold text-zinc-800 dark:text-zinc-100">
                 {student.fullNameEn}
@@ -120,7 +227,7 @@ export default function LeaderboardPage() {
         })}
       </div>
 
-      <SectionCard title="Full ranking" subtitle={`${formatNumber(ranked.length)} students`} icon={TrendingUp} bodyClassName="p-0">
+      <SectionCard title="Full ranking" subtitle={subtitle} icon={TrendingUp} bodyClassName="p-0">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -136,6 +243,7 @@ export default function LeaderboardPage() {
               {ranked.map((student, i) => {
                 const total = Number(student.totalPoints) || 0
                 const atRisk = student.isAtRisk ?? total < AT_RISK_THRESHOLD
+                const globalRank = i + 1 + (page - 1) * PAGE_SIZE
                 return (
                   <tr
                     key={student.id}
@@ -153,7 +261,7 @@ export default function LeaderboardPage() {
                       atRisk && 'bg-brand-50/40 dark:bg-brand-950/20',
                     )}
                   >
-                    <td className="px-5 py-3.5 font-bold text-zinc-400">{i + 1}</td>
+                    <td className="px-5 py-3.5 font-bold text-zinc-400">{globalRank}</td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
                         <Avatar name={student.fullNameEn} size={32} />
@@ -189,6 +297,7 @@ export default function LeaderboardPage() {
             </tbody>
           </table>
         </div>
+        <Pagination currentPage={page} totalPages={totalPages} onPageChange={load} />
       </SectionCard>
 
       {selectedId && (

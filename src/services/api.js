@@ -373,6 +373,41 @@ export const adminApi = {
     (await request('/Admin/charts/addition-reasons', { method: 'GET' }))?.data || [],
   deductionReasons: async () =>
     (await request('/Admin/charts/deduction-reasons', { method: 'GET' }))?.data || [],
+
+  // New Analytics Endpoints
+  pointsTrend: async ({ period = 'weekly', weeks = 12, months = 6 } = {}) => {
+    const params = new URLSearchParams()
+    params.set('period', period)
+    if (period === 'weekly') params.set('weeks', weeks)
+    else params.set('months', months)
+    const result = await request(`/Admin/analytics/points-trend?${params.toString()}`, { method: 'GET' })
+    return result?.data || { labels: [], datasets: [] }
+  },
+
+  classComparison: async () => {
+    const result = await request('/Admin/analytics/class-comparison', { method: 'GET' })
+    return result?.data || { classes: [], summary: {} }
+  },
+
+  gradeComparison: async () => {
+    const result = await request('/Admin/analytics/grade-comparison', { method: 'GET' })
+    return result?.data || { grades: [], summary: {} }
+  },
+
+  reasonTypeDistribution: async () => {
+    const result = await request('/Admin/analytics/reason-type-distribution', { method: 'GET' })
+    return result?.data || { academic: 0, practical: 0, administrative: 0, details: [] }
+  },
+
+  atRiskStudents: async (threshold = 70) => {
+    const result = await request(`/Admin/analytics/at-risk?threshold=${threshold}`, { method: 'GET' })
+    return result?.data || { students: [], count: 0, threshold }
+  },
+
+  studentTrend: async (studentId, { weeks = 12 } = {}) => {
+    const result = await request(`/Admin/analytics/student-trend/${studentId}?weeks=${weeks}`, { method: 'GET' })
+    return result?.data || { labels: [], weeklyPoints: [], cumulativePoints: [] }
+  },
 }
 
 export const api = {

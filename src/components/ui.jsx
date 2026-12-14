@@ -4,6 +4,92 @@ import { cn, initials } from '../lib/format'
 
 export { cn }
 
+// Skeleton Loader Components
+export function Skeleton({ className, style, ...props }) {
+  return (
+    <div
+      className={cn(
+        'animate-pulse rounded-xl bg-gradient-to-r from-zinc-200 via-zinc-100 to-zinc-200 dark:from-zinc-800 dark:via-zinc-900 dark:to-zinc-800 bg-[length:200%_100%]',
+        className
+      )}
+      style={{ backgroundSize: '200% 100%', animation: 'skeleton 1.5s ease-in-out infinite', ...style }}
+      {...props}
+    />
+  )
+}
+
+export function SkeletonCard({ className }) {
+  return (
+    <div className={cn('rounded-2xl border border-zinc-200/80 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900', className)}>
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-12 w-12 rounded-full" />
+        <div className="flex-1 space-y-3">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-3 w-1/2" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function SkeletonTable({ rows = 5, columns = 4, className }) {
+  return (
+    <div className={cn('rounded-xl border border-zinc-200/80 bg-white overflow-hidden dark:border-zinc-800 dark:bg-zinc-900', className)}>
+      <div className="border-b border-zinc-100 px-5 py-3 dark:border-zinc-800">
+        <div className="flex gap-4">
+          {Array.from({ length: columns }).map((_, i) => (
+            <Skeleton key={i} className="h-4 w-24" />
+          ))}
+        </div>
+      </div>
+      <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        {Array.from({ length: rows }).map((_, i) => (
+          <div key={i} className="px-5 py-4">
+            <div className="flex gap-4">
+              {Array.from({ length: columns }).map((_, j) => (
+                <Skeleton key={j} className="h-4 w-32" />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function SkeletonStatTile({ className }) {
+  return (
+    <div className={cn('rounded-xl bg-zinc-50 px-4 py-3 dark:bg-zinc-950/50', className)}>
+      <Skeleton className="h-3 w-24" />
+      <Skeleton className="mt-2 h-6 w-20" />
+    </div>
+  )
+}
+
+export function SkeletonStatGrid({ count = 4, className }) {
+  return (
+    <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4', className)}>
+      {Array.from({ length: count }).map((_, i) => (
+        <SkeletonStatTile key={i} />
+      ))}
+    </div>
+  )
+}
+
+export function SkeletonChart({ height = 200, className }) {
+  // Deterministic "random" heights based on index for consistent rendering
+  const heights = [45, 67, 34, 89, 56, 78, 23, 91, 45, 67, 34, 78]
+  return (
+    <div className={cn('rounded-xl bg-zinc-50 p-4 dark:bg-zinc-950/50', className)} style={{ height }}>
+      <div className="h-full flex items-end justify-center gap-4 px-4">
+        {heights.map((h, i) => (
+          <Skeleton key={i} className="flex-1 rounded-t" style={{ height: `${h}%` }} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function Card({ className, children, ...props }) {
   return (
     <div

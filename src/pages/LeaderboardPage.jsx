@@ -10,6 +10,7 @@ import { exportFilename, exportReport } from '../lib/export'
 import { cn, formatNumber } from '../lib/format'
 import { AT_RISK_THRESHOLD, VIEWER_ROLES } from '../lib/roles'
 import { useAuth } from '../context/AuthContext'
+import { usePaginationNavigation } from '../hooks/useKeyboardShortcuts'
 
 const EXPORT_COLUMNS = [
   { key: 'rank', header: 'Rank' },
@@ -86,6 +87,15 @@ export default function LeaderboardPage() {
     if (page !== 1) setPage(1)
     else load(1)
   }, [gradeId, classId, load, page])
+
+  // Keyboard navigation for pagination
+  usePaginationNavigation({
+    onNext: () => page < totalPages && load(page + 1),
+    onPrev: () => page > 1 && load(page - 1),
+    onFirst: () => page !== 1 && load(1),
+    onLast: () => page !== totalPages && load(totalPages),
+    enabled: totalPages > 1,
+  })
 
   const classOptions = gradeId
     ? classes.filter((c) => String(c.gradeId) === String(gradeId))

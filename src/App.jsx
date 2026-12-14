@@ -7,6 +7,8 @@ import PointsPage from './pages/PointsPage'
 import LeaderboardPage from './pages/LeaderboardPage'
 import ReportsPage from './pages/ReportsPage'
 import SettingsPage from './pages/SettingsPage'
+import BadgesPage from './pages/BadgesPage'
+import SelfComparisonPage from './pages/SelfComparisonPage'
 import { useAuth } from './context/AuthContext'
 
 const PAGES = {
@@ -16,6 +18,8 @@ const PAGES = {
   leaderboard: LeaderboardPage,
   reports: ReportsPage,
   settings: SettingsPage,
+  badges: BadgesPage,
+  progress: SelfComparisonPage,
 }
 
 export function canAccessPage(role, key) {

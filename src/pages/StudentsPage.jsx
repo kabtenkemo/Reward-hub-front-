@@ -15,6 +15,7 @@ import StudentProfileModal from '../components/StudentProfileModal'
 import { referenceApi, studentsApi } from '../lib/api'
 import { cn, formatNumber } from '../lib/format'
 import { AT_RISK_THRESHOLD } from '../lib/roles'
+import { useKeyboardShortcuts, SHORTCUTS } from '../hooks/useKeyboardShortcuts'
 
 export default function StudentsPage() {
   const [students, setStudents] = useState([])
@@ -70,6 +71,14 @@ export default function StudentsPage() {
   const classOptions = gradeId
     ? classes.filter((c) => String(c.gradeId) === String(gradeId))
     : classes
+
+  // Keyboard shortcuts for student rows
+  useKeyboardShortcuts([
+    SHORTCUTS.OPEN_PROFILE(() => {
+      // This will be handled by the row's onKeyDown
+    }),
+    SHORTCUTS.CLOSE_MODAL(() => setSelectedId(null)),
+  ], [selectedId])
 
   const visible = useMemo(() => {
     const list = students.filter((student) => {

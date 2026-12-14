@@ -12,6 +12,8 @@ import {
   Moon,
   Sun,
   Users,
+  TrendingUp,
+  Target,
 } from 'lucide-react'
 import Logo from './Logo'
 import { Avatar } from './ui'
@@ -24,6 +26,8 @@ export const NAV_ITEMS = [
   { key: 'students', label: 'Students', icon: Users, roles: VIEWER_ROLES },
   { key: 'points', label: 'Assign Points', readOnlyLabel: 'Point history', icon: Award, roles: STAFF_ROLES },
   { key: 'leaderboard', label: 'Leaderboard', icon: Trophy },
+  { key: 'badges', label: 'Badges & Achievements', icon: Target, roles: VIEWER_ROLES },
+  { key: 'progress', label: 'Progress Tracker', icon: TrendingUp, roles: VIEWER_ROLES },
   { key: 'reports', label: 'Reports', icon: FileText },
   { key: 'settings', label: 'Settings', icon: SettingsIcon, roles: ADMIN_ROLES },
 ]
